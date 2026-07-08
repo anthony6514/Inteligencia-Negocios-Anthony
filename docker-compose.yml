@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+
+  # ─────────────────────────────────────────────
+  #  Sistema de Operaciones OLTP  ─  MySQL 8.4
+  #  PRISMA ART GALLERY – Flujo transaccional
+  # ─────────────────────────────────────────────
+  prisma_mysql:
+    image: mysql:8.4
+    container_name: prisma_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: prisma_operaciones
+      MYSQL_USER: prisma_user
+      MYSQL_PASSWORD: prisma123
+    ports:
+      - "3307:3306"          # 3306 ocupado por XAMPP → usamos 3307
+    volumes:
+      - prisma_mysql_data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d
+    networks:
+      - prisma_net
+
+  # ─────────────────────────────────────────────
+  #  Sistema de Gestión Administrativo – PostgreSQL 16
+  #  PRISMA ART GALLERY – Planificación estratégica
+  # ─────────────────────────────────────────────
+  prisma_postgres:
+    image: postgres:16
+    container_name: prisma_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: prisma_gestion
+      POSTGRES_USER: prisma_admin
+      POSTGRES_PASSWORD: admin123
+    ports:
+      - "5434:5432"          # 5434 para evitar conflictos con otros contenedores
+    volumes:
+      - prisma_postgres_data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d
+    networks:
+      - prisma_net
+
+volumes:
+  prisma_mysql_data:
+  prisma_postgres_data:
+
+networks:
+  prisma_net:
+    driver: bridge
