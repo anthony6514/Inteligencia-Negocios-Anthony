@@ -1,90 +1,139 @@
 -- ============================================================
---  PRISMA ART GALLERY
+--  RAPIDEX COURIER - Sistema de Gestión
 --  01_postgresql_creacion.sql
---  Creación de tablas – PostgreSQL
+--  Base: rapidex_gestion (PostgreSQL 16)
 -- ============================================================
 
+-- No hacemos DROP/CREATE porque docker-compose ya crea la base
+
 -- ============================================================
--- TABLA EXTRA: CIUDADES
--- Demuestra violación de 3FN:
--- En Coleccionistas_Clientes el campo ciudad y pais_origen
--- dependen del coleccionista, no de la clave primaria directamente.
--- La forma correcta sería tener esta tabla y referenciarla.
--- En los datos verás ciudad y pais escritos de múltiples formas
--- dentro de Coleccionistas porque no hay tabla maestra que los controle.
+-- TABLA: Zonas_Cobertura
+-- Descripción: Zonas geográficas de cobertura
+-- Tabla maestra para evitar inconsistencias (PERO NO SE USA COMO FK)
+-- ERROR 3FN: Rutas no referencian esta tabla → valores libres
 -- ============================================================
-CREATE TABLE Ciudades (
-    id_ciudad   SERIAL       PRIMARY KEY,
-    nombre      VARCHAR(80)  NOT NULL UNIQUE,  -- forma normalizada
-    pais        VARCHAR(60)  NOT NULL,
-    codigo_iso  VARCHAR(5)   NULL
-);
--- NOTA: Coleccionistas_Clientes NO usa esta tabla como FK
--- (eso es la violación — ciudad/pais van libres como texto)
-
-CREATE TABLE Zonas_Mercado (
-    id_zona     SERIAL       PRIMARY KEY,
-    nombre_zona VARCHAR(80)  NOT NULL,
-    descripcion VARCHAR(200) NULL,
-    region      VARCHAR(40)  NULL,
-    activo      BOOLEAN      NOT NULL DEFAULT TRUE
+CREATE TABLE Zonas_Cobertura (
+    id_zona SERIAL PRIMARY KEY,
+    codigo_zona VARCHAR(10) UNIQUE NOT NULL,
+    nombre_zona VARCHAR(100) NOT NULL,
+    ciudad VARCHAR(50) NOT NULL,
+    provincia VARCHAR(50) NOT NULL
 );
 
-CREATE TABLE Sedes_Galerias (
-    id_sede          SERIAL        PRIMARY KEY,
-    codigo_sede      VARCHAR(15)   NOT NULL UNIQUE,
-    nombre_sede      VARCHAR(120)  NOT NULL,
-    id_zona          INT           NOT NULL REFERENCES Zonas_Mercado(id_zona),
-    ciudad           VARCHAR(80)   NOT NULL,
-    direccion        VARCHAR(200)  NULL,
-    telefono         VARCHAR(20)   NULL,
-    email_sede       VARCHAR(100)  NULL,
-    metros_cuadrados NUMERIC(8,2)  NULL,
-    fecha_apertura   DATE          NULL,
-    estado           VARCHAR(20)   NOT NULL DEFAULT 'Activa'
+COMMENT ON TABLE Zonas_Cobertura IS 'Tabla maestra de zonas - CORRECTA según 3FN. 
+Pero las tablas Agencias y Tarifas NO la referencian como FK → Violación 3FN intencional.';
+
+-- ============================================================
+-- TABLA: Agencias
+-- Descripción: Puntos de atención al cliente
+-- ERROR: zona_asignada como texto libre (no FK a Zonas_Cobertura)
+-- ============================================================
+CREATE TABLE Agencias (
+    id_agencia SERIAL PRIMARY KEY,
+    codigo_agencia VARCHAR(20) UNIQUE NOT NULL,
+    nombre_agencia VARCHAR(100) NOT NULL,
+    zona_asignada VARCHAR(100) NOT NULL,  -- DEBERÍA SER FK pero no lo es
+    direccion VARCHAR(200),
+    telefono VARCHAR(15),
+    fecha_apertura DATE,
+    estado VARCHAR(20) DEFAULT 'Activa'
 );
 
-CREATE TABLE Segmentos_Coleccionistas (
-    id_segmento     SERIAL       PRIMARY KEY,
-    nombre_segmento VARCHAR(80)  NOT NULL,
-    descripcion     VARCHAR(250) NULL,
-    nivel_inversion VARCHAR(30)  NULL
+-- ============================================================
+-- TABLA: Segmentos_Cliente
+-- Descripción: Tipos de clientes
+-- ============================================================
+CREATE TABLE Segmentos_Cliente (
+    id_segmento SERIAL PRIMARY KEY,
+    codigo_segmento VARCHAR(10) UNIQUE NOT NULL,
+    nombre_segmento VARCHAR(50) NOT NULL,
+    descripcion TEXT,
+    descuento_porcentaje DECIMAL(5,2) DEFAULT 0.00
 );
 
-CREATE TABLE Coleccionistas_Clientes (
-    id_coleccionista   SERIAL        PRIMARY KEY,
-    numero_pasaporte   VARCHAR(30)   NOT NULL,
-    nombres            VARCHAR(80)   NOT NULL,
-    apellidos          VARCHAR(80)   NOT NULL,
-    id_segmento        INT           NOT NULL REFERENCES Segmentos_Coleccionistas(id_segmento),
-    pais_origen        VARCHAR(60)   NULL,
-    email              VARCHAR(120)  NULL,
-    telefono           VARCHAR(25)   NULL,
-    preferencia_arte   VARCHAR(100)  NULL,
-    presupuesto_max    NUMERIC(14,2) NULL,
-    fecha_registro     DATE          NOT NULL DEFAULT CURRENT_DATE,
-    estado_vip         BOOLEAN       NOT NULL DEFAULT TRUE
+-- ============================================================
+-- TABLA: Clientes_Empresariales
+-- Descripción: Empresas con contratos corporativos
+-- ERROR: RUC mal digitado (espacios, guiones)
+-- ============================================================
+CREATE TABLE Clientes_Empresariales (
+    id_cliente_emp SERIAL PRIMARY KEY,
+    ruc VARCHAR(15) NOT NULL,
+    razon_social VARCHAR(150) NOT NULL,
+    nombre_comercial VARCHAR(150),
+    id_segmento INT REFERENCES Segmentos_Cliente(id_segmento),
+    email_contacto VARCHAR(100),
+    telefono VARCHAR(15),
+    direccion_facturacion VARCHAR(200),
+    fecha_contrato DATE,
+    volumen_mensual_estimado INT
 );
 
-CREATE TABLE Metas_Comerciales_Sede (
-    id_meta         SERIAL        PRIMARY KEY,
-    id_sede         INT           NOT NULL REFERENCES Sedes_Galerias(id_sede),
-    anio            SMALLINT      NOT NULL,
-    mes             SMALLINT      NOT NULL CHECK (mes BETWEEN 1 AND 12),
-    meta_ventas_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
-    meta_obras_mes  INT           NOT NULL DEFAULT 0,
-    meta_asistentes INT           NOT NULL DEFAULT 0,
-    real_ventas_usd NUMERIC(14,2) NULL,
-    UNIQUE (id_sede, anio, mes)
+CREATE INDEX idx_ruc ON Clientes_Empresariales(ruc);
+
+-- ============================================================
+-- TABLA: Tarifas_Zona
+-- Descripción: Precios por zona de cobertura
+-- ERROR: zona_destino como texto libre (no FK a Zonas_Cobertura)
+-- ============================================================
+CREATE TABLE Tarifas_Zona (
+    id_tarifa SERIAL PRIMARY KEY,
+    zona_destino VARCHAR(100) NOT NULL,  -- DEBERÍA SER FK pero no lo es
+    tipo_servicio VARCHAR(50) NOT NULL,
+    tarifa_base DECIMAL(8,2) NOT NULL,
+    tarifa_kg_adicional DECIMAL(6,2) DEFAULT 0.00,
+    tiempo_entrega_horas INT
 );
 
-CREATE TABLE Feedback_Eventos (
-    id_feedback       SERIAL       PRIMARY KEY,
-    id_exposicion     INT          NOT NULL,
-    id_sede           INT          NOT NULL REFERENCES Sedes_Galerias(id_sede),
-    fecha_encuesta    DATE         NOT NULL DEFAULT CURRENT_DATE,
-    calificacion      SMALLINT     NULL,
-    nps_score         SMALLINT     NULL,
-    comentario        TEXT         NULL,
-    canal_respuesta   VARCHAR(30)  NULL
+-- ============================================================
+-- TABLA: Metas_Agencia
+-- Descripción: Objetivos mensuales por agencia
+-- ============================================================
+CREATE TABLE Metas_Agencia (
+    id_meta SERIAL PRIMARY KEY,
+    id_agencia INT REFERENCES Agencias(id_agencia),
+    anio INT NOT NULL,
+    mes INT NOT NULL CHECK (mes BETWEEN 1 AND 12),
+    meta_envios INT NOT NULL,
+    meta_ingresos DECIMAL(12,2) NOT NULL,
+    envios_reales INT DEFAULT 0,
+    ingresos_reales DECIMAL(12,2) DEFAULT 0.00,
+    UNIQUE (id_agencia, anio, mes)
 );
+
+-- ============================================================
+-- TABLA: Mantenimiento_Vehiculos
+-- Descripción: Registro de mantenimientos programados
+-- ============================================================
+CREATE TABLE Mantenimiento_Vehiculos (
+    id_mantenimiento SERIAL PRIMARY KEY,
+    placa_vehiculo VARCHAR(10) NOT NULL,
+    fecha_mantenimiento DATE NOT NULL,
+    tipo_mantenimiento VARCHAR(50) NOT NULL,
+    kilometraje INT,
+    costo DECIMAL(8,2),
+    mecanico VARCHAR(100),
+    observaciones TEXT
+);
+
+CREATE INDEX idx_placa_vehiculo ON Mantenimiento_Vehiculos(placa_vehiculo);
+
+-- ============================================================
+-- TABLA: Evaluaciones_Servicio
+-- Descripción: Encuestas de satisfacción (NPS)
+-- ERROR: calificacion fuera del rango 1-5
+-- ============================================================
+CREATE TABLE Evaluaciones_Servicio (
+    id_evaluacion SERIAL PRIMARY KEY,
+    numero_guia VARCHAR(25) NOT NULL,
+    fecha_evaluacion DATE NOT NULL,
+    calificacion INT NOT NULL,  -- DEBERÍA estar entre 1-5 pero acepta cualquier valor
+    comentario TEXT,
+    canal_respuesta VARCHAR(20) DEFAULT 'Digital'
+);
+
+COMMENT ON COLUMN Evaluaciones_Servicio.calificacion IS 'Escala 1-5. ERROR: sin CHECK constraint → acepta valores inválidos';
+
+-- ============================================================
+-- FIN DEL SCRIPT
+-- ============================================================

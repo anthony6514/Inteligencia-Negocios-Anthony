@@ -1,127 +1,166 @@
 -- ============================================================
---  PRISMA ART GALLERY
+--  RAPIDEX COURIER
 --  04_mysql_carga_historial.sql
---  Generación de historial de ventas 2022-2024 (~2500 registros)
+--  Generación de ~2,500 envíos en 3 años (2022-2024)
 -- ============================================================
-USE prisma_operaciones;
+USE rapidex_operaciones;
 
 DELIMITER $$
-DROP PROCEDURE IF EXISTS generar_ventas$$
-CREATE PROCEDURE generar_ventas()
+
+DROP PROCEDURE IF EXISTS generar_envios_historicos$$
+
+CREATE PROCEDURE generar_envios_historicos()
 BEGIN
-    DECLARE v_year      INT;
-    DECLARE v_month     INT;
-    DECLARE v_day       INT;
-    DECLARE v_seq       INT DEFAULT 0;
-    DECLARE v_contrato  VARCHAR(25);
-    DECLARE v_fecha     DATETIME;
-    DECLARE v_colec     INT;
-    DECLARE v_expo      INT;
-    DECLARE v_pago      VARCHAR(40);
-    DECLARE v_estado    VARCHAR(20);
-    DECLARE v_obra      INT;
-    DECLARE v_precio    DECIMAL(12,2);
-    DECLARE v_precio2   DECIMAL(12,2);
-    DECLARE v_comision  DECIMAL(5,2);
-    DECLARE v_seguro    DECIMAL(10,2);
-    DECLARE v_nota      VARCHAR(250);
-    DECLARE v_mes_ventas INT;
-    DECLARE i           INT;
-
-    SET v_year = 2022;
-    WHILE v_year <= 2024 DO
-        SET v_month = 1;
-        WHILE v_month <= 12 DO
-
-            -- Temporada alta: mar, jun, sep, dic
-            IF v_month IN (3,6,9,12)     THEN SET v_mes_ventas = 22;
-            ELSEIF v_month IN (2,5,8,11) THEN SET v_mes_ventas = 16;
-            ELSE                              SET v_mes_ventas = 11;
-            END IF;
-
-            -- Crecimiento anual: +22% en 2023, +48% en 2024
-            IF v_year = 2023      THEN SET v_mes_ventas = ROUND(v_mes_ventas * 1.22);
-            ELSEIF v_year = 2024  THEN SET v_mes_ventas = ROUND(v_mes_ventas * 1.48);
-            END IF;
-
-            SET i = 1;
-            WHILE i <= v_mes_ventas DO
-                SET v_seq      = v_seq + 1;
-                SET v_day      = 1 + MOD(v_seq * 7, 27);
-                SET v_fecha    = STR_TO_DATE(
-                    CONCAT(v_year,'-',LPAD(v_month,2,'0'),'-',LPAD(v_day,2,'0'),' ',
-                           LPAD(8+MOD(v_seq,11),2,'0'),':',LPAD(MOD(v_seq*3,60),2,'0'),':00'),
-                    '%Y-%m-%d %H:%i:%s');
-                SET v_contrato = CONCAT('CONT-',v_year,'-',LPAD(v_seq,4,'0'));
-                SET v_colec    = 1 + MOD(v_seq * 3, 15);
-
-                -- Exposición según período
-                SET v_expo = CASE
-                    WHEN v_year=2022 AND v_month<=3  THEN 1
-                    WHEN v_year=2022 AND v_month<=6  THEN 2
-                    WHEN v_year=2022 AND v_month<=9  THEN 3
-                    WHEN v_year=2022                 THEN 4
-                    WHEN v_year=2023 AND v_month<=3  THEN 5
-                    WHEN v_year=2023 AND v_month<=6  THEN 6
-                    WHEN v_year=2023 AND v_month<=9  THEN 7
-                    WHEN v_year=2023                 THEN 8
-                    WHEN v_year=2024 AND v_month<=3  THEN 9
-                    WHEN v_year=2024 AND v_month<=6  THEN 10
-                    WHEN v_year=2024 AND v_month<=10 THEN 11
-                    ELSE 12
-                END;
-
-                SET v_pago = ELT(1+MOD(v_seq,6),'Transferencia','Tarjeta','Efectivo','Cheque','Transferencia','Tarjeta');
-
-                IF MOD(v_seq,50)=0     THEN SET v_estado='Anulado';
-                ELSEIF MOD(v_seq,33)=0 THEN SET v_estado='Pendiente';
-                ELSE                        SET v_estado='Pagado';
-                END IF;
-
-                INSERT INTO Ventas_Contratos
-                    (numero_contrato, id_coleccionista, id_exposicion, fecha_venta, metodo_pago, estado_venta)
-                VALUES (v_contrato, v_colec, v_expo, v_fecha, v_pago, v_estado);
-
-                -- Detalle: obra principal
-                SET v_obra     = 1 + MOD(v_seq * 11, 30);
-                SET v_precio   = (SELECT precio_base FROM Obras_Arte WHERE id_obra = v_obra);
-                SET v_comision = 15 + MOD(v_seq, 11);
-                SET v_seguro   = ROUND(v_precio * 0.02, 2);
-
-                -- ~5% precio cero = obras donadas (ruido analítico)
-                IF MOD(v_seq,20)=0 THEN
-                    SET v_precio   = 0.00;
-                    SET v_comision = 0.00;
-                    SET v_seguro   = 0.00;
-                    SET v_nota     = 'Obra donada – precio cero distorsiona promedio';
-                ELSE
-                    SET v_precio = ROUND(v_precio * (0.85 + MOD(v_seq*7,30)/100.0), 2);
-                    SET v_nota   = 'Venta regular';
-                END IF;
-
-                INSERT INTO Detalle_Ventas
-                    (id_venta, id_obra, precio_galeria, comision_artista, costo_seguro, notas)
-                VALUES (LAST_INSERT_ID(), v_obra, v_precio, v_comision, v_seguro, v_nota);
-
-                -- Segunda obra en 30% de contratos
-                IF MOD(v_seq,3)=0 THEN
-                    SET v_obra    = 1 + MOD(v_seq*13, 30);
-                    SET v_precio2 = (SELECT precio_base FROM Obras_Arte WHERE id_obra = v_obra);
-                    SET v_precio2 = ROUND(v_precio2*(0.88+MOD(v_seq*5,20)/100.0),2);
-                    INSERT INTO Detalle_Ventas
-                        (id_venta, id_obra, precio_galeria, comision_artista, costo_seguro, notas)
-                    VALUES ((SELECT MAX(id_venta) FROM Ventas_Contratos),
-                            v_obra, v_precio2, v_comision, ROUND(v_precio2*0.02,2), '2da obra en contrato');
-                END IF;
-
-                SET i = i + 1;
-            END WHILE;
-        SET v_month = v_month + 1;
-        END WHILE;
-    SET v_year = v_year + 1;
+    DECLARE contador INT DEFAULT 1;
+    DECLARE anio INT;
+    DECLARE mes INT;
+    DECLARE dia INT;
+    DECLARE hora INT;
+    DECLARE minuto INT;
+    
+    DECLARE tipo_srv INT;
+    DECLARE chofer INT;
+    DECLARE vehiculo INT;
+    DECLARE ruta INT;
+    DECLARE peso DECIMAL(6,2);
+    DECLARE precio DECIMAL(8,2);
+    DECLARE estado VARCHAR(20);
+    DECLARE fecha_reg DATETIME;
+    DECLARE fecha_desp DATETIME;
+    DECLARE fecha_ent DATETIME;
+    
+    DECLARE total_registros INT DEFAULT 2500;
+    
+    -- Limpiar tabla antes de cargar
+    DELETE FROM Incidencias;
+    DELETE FROM Guias_Envio;
+    
+    WHILE contador <= total_registros DO
+        
+        -- Distribuir en 3 años: 2022, 2023, 2024
+        SET anio = 2022 + FLOOR(RAND() * 3);
+        SET mes = 1 + FLOOR(RAND() * 12);
+        SET dia = 1 + FLOOR(RAND() * 28);
+        SET hora = 7 + FLOOR(RAND() * 12); -- Horario 7am-7pm
+        SET minuto = FLOOR(RAND() * 60);
+        
+        SET fecha_reg = CONCAT(anio, '-', LPAD(mes,2,'0'), '-', LPAD(dia,2,'0'), ' ',
+                               LPAD(hora,2,'0'), ':', LPAD(minuto,2,'0'), ':00');
+        
+        -- Asignar tipo de servicio (1-5)
+        SET tipo_srv = 1 + FLOOR(RAND() * 5);
+        
+        -- Asignar chofer (algunos duplicados: 1,2,3 son el mismo; 4,5 son el mismo; 6,7,8 son el mismo)
+        SET chofer = 1 + FLOOR(RAND() * 13);
+        
+        -- Asignar vehículo (1-10)
+        SET vehiculo = 1 + FLOOR(RAND() * 10);
+        
+        -- Asignar ruta (1-13, varias duplicadas intencionalmente)
+        SET ruta = 1 + FLOOR(RAND() * 13);
+        
+        -- Peso aleatorio según tipo de servicio
+        IF tipo_srv = 1 THEN
+            SET peso = 0.5 + (RAND() * 9.5); -- Express: 0.5-10 kg
+        ELSEIF tipo_srv = 2 THEN
+            SET peso = 1.0 + (RAND() * 24.0); -- Standard: 1-25 kg
+        ELSEIF tipo_srv = 3 THEN
+            SET peso = 5.0 + (RAND() * 45.0); -- Económico: 5-50 kg
+        ELSEIF tipo_srv = 4 THEN
+            SET peso = 0.1 + (RAND() * 1.9); -- Documentos: 0.1-2 kg
+        ELSE
+            SET peso = 50.0 + (RAND() * 150.0); -- Carga pesada: 50-200 kg
+        END IF;
+        
+        -- Precio base según servicio
+        SET precio = (SELECT precio_base FROM Tipos_Servicio WHERE id_tipo_servicio = tipo_srv);
+        
+        -- Ajustar precio por peso
+        SET precio = precio + (peso * 0.15);
+        
+        -- ERROR INTENCIONAL: 5% de envíos con precio 0 (promociones/bonos)
+        IF RAND() < 0.05 THEN
+            SET precio = 0.00;
+        END IF;
+        
+        -- Estado del envío (80% entregados, 15% en tránsito, 5% otros)
+        SET estado = CASE 
+            WHEN RAND() < 0.80 THEN 'Entregado'
+            WHEN RAND() < 0.95 THEN 'En Transito'
+            WHEN RAND() < 0.98 THEN 'Devuelto'
+            ELSE 'Cancelado'
+        END;
+        
+        -- Fechas de despacho y entrega
+        IF estado = 'Entregado' THEN
+            SET fecha_desp = DATE_ADD(fecha_reg, INTERVAL FLOOR(1 + RAND() * 3) HOUR);
+            SET fecha_ent = DATE_ADD(fecha_desp, INTERVAL FLOOR(20 + RAND() * 100) HOUR);
+        ELSEIF estado = 'En Transito' THEN
+            SET fecha_desp = DATE_ADD(fecha_reg, INTERVAL FLOOR(1 + RAND() * 5) HOUR);
+            SET fecha_ent = NULL;
+        ELSE
+            SET fecha_desp = NULL;
+            SET fecha_ent = NULL;
+        END IF;
+        
+        -- Insertar guía de envío
+        INSERT INTO Guias_Envio (
+            numero_guia, id_tipo_servicio, id_chofer, id_vehiculo, id_ruta,
+            fecha_registro, fecha_despacho, fecha_entrega,
+            direccion_origen, direccion_destino,
+            peso_kg, precio_envio, estado_guia, observaciones
+        ) VALUES (
+            CONCAT('GE-', anio, '-', LPAD(contador, 6, '0')),
+            tipo_srv,
+            chofer,
+            vehiculo,
+            ruta,
+            fecha_reg,
+            fecha_desp,
+            fecha_ent,
+            CONCAT('Origen ', FLOOR(RAND() * 1000), ' Quito'),
+            CONCAT('Destino ', FLOOR(RAND() * 1000), ' Quito'),
+            ROUND(peso, 2),
+            ROUND(precio, 2),
+            estado,
+            IF(precio = 0, 'Envío promocional - Precio $0', NULL)
+        );
+        
+        -- Generar incidencias aleatorias (5% de probabilidad)
+        IF RAND() < 0.05 AND estado IN ('Devuelto', 'En Transito') THEN
+            INSERT INTO Incidencias (id_guia, fecha_incidencia, tipo_incidencia, descripcion)
+            VALUES (
+                LAST_INSERT_ID(),
+                DATE_ADD(fecha_reg, INTERVAL FLOOR(5 + RAND() * 20) HOUR),
+                CASE FLOOR(RAND() * 4)
+                    WHEN 0 THEN 'Direccion Incorrecta'
+                    WHEN 1 THEN 'Cliente Ausente'
+                    WHEN 2 THEN 'Paquete Dañado'
+                    ELSE 'Otros'
+                END,
+                'Incidencia registrada durante entrega'
+            );
+        END IF;
+        
+        SET contador = contador + 1;
     END WHILE;
+    
+    SELECT CONCAT('✓ Generados ', total_registros, ' envíos históricos (2022-2024)') AS Resultado;
+    
 END$$
+
 DELIMITER ;
 
-CALL generar_ventas();
-DROP PROCEDURE IF EXISTS generar_ventas;
+-- Ejecutar el procedimiento
+CALL generar_envios_historicos();
+
+-- Verificar resultados
+SELECT 
+    YEAR(fecha_registro) AS anio,
+    COUNT(*) AS total_envios,
+    SUM(CASE WHEN estado_guia = 'Entregado' THEN 1 ELSE 0 END) AS entregados,
+    SUM(CASE WHEN precio_envio = 0 THEN 1 ELSE 0 END) AS envios_precio_cero,
+    ROUND(SUM(precio_envio), 2) AS ingresos_totales
+FROM Guias_Envio
+GROUP BY YEAR(fecha_registro)
+ORDER BY anio;

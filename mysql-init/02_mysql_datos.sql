@@ -1,112 +1,89 @@
 -- ============================================================
---  PRISMA ART GALLERY
+--  RAPIDEX COURIER
 --  02_mysql_datos.sql
---  Datos base: Técnicas, Artistas, Obras, Exposiciones
---  Incluye errores intencionales de calidad de datos
+--  Datos base con ERRORES INTENCIONALES
 -- ============================================================
-USE prisma_operaciones;
+USE rapidex_operaciones;
 
--- ── TÉCNICAS (con duplicados sucios para ETL) ──
-INSERT INTO Tecnicas (nombre_tecnica, descripcion) VALUES
-('Óleo sobre lienzo',    'Pintura al óleo sobre tela tensada'),   -- CORRECTO
-('oleo',                 'oleo sin especificar soporte'),          -- SUCIO abreviado
-('OLEO LONA',            'OLEO EN LONA'),                          -- SUCIO mayúsculas
-('Acuarela',             'Pigmentos diluidos en agua'),            -- CORRECTO
-('acuarela',             'acuarela sin normalizar'),               -- SUCIO minúscula
-('ACUARELA',             'ACUARELA PURA'),                         -- SUCIO mayúscula
-('Escultura en bronce',  'Fundición y moldeado en bronce'),        -- CORRECTO
-('escultura bronce',     'bronce sin normalizar'),                 -- SUCIO abreviado
-('Fotografía artística', 'Impresión fotográfica alta resolución'), -- CORRECTO
-('fotografia artistica', 'foto art sin tildes'),                   -- SUCIO sin tildes
-('Arte digital',         'Creación mediante medios digitales'),    -- CORRECTO
-('arte Digital',         'digital art capitalización mixta'),      -- SUCIO mixto
-('Grabado',              'Técnica de impresión artística'),        -- CORRECTO
-('grabado',              'grabado sin normalizar'),                -- SUCIO
-('Acrílico sobre tela',  'Pintura acrílica sobre lienzo'),         -- CORRECTO
-('Acrilico',             'acrilico sin tilde'),                    -- SUCIO
-('Acrilico sobre tela',  'variante sin tilde');                    -- SUCIO
+-- ============================================================
+-- TIPOS DE SERVICIO
+-- ============================================================
+INSERT INTO Tipos_Servicio (codigo_servicio, nombre_servicio, descripcion, peso_maximo_kg, precio_base) VALUES
+('SRV-001', 'Express 24h',        'Entrega en 24 horas',      10.00,  5.50),
+('SRV-002', 'Standard 48h',       'Entrega en 48 horas',      25.00,  3.50),
+('SRV-003', 'Económico 72h',      'Entrega en 3-5 días',      50.00,  2.00),
+('SRV-004', 'Documentos Urgente', 'Solo documentos express',   2.00,  4.00),
+('SRV-005', 'Carga Pesada',       'Más de 50kg',             200.00, 15.00);
 
--- ── ARTISTAS (mismo artista escrito de múltiples formas) ──
-INSERT INTO Artistas (codigo_artista, nombres, apellidos, corriente, pais_origen, fecha_nac) VALUES
-('ART-001', 'Oswaldo',    'Guayasamín',     'Expresionismo',      'Ecuador',   '1919-07-06'), -- CORRECTO
-('ART-002', 'Guayasamín', 'Oswaldo',        'expresionismo',      'ecuador',   '1919-07-06'), -- SUCIO orden invertido
-('ART-003', 'O.',         'Guayasamin',     'Expresionismo',      'Ecuador',   '1919-07-06'), -- SUCIO abreviado
-('ART-004', 'Diego',      'Hernández',      'Arte Contemporáneo', 'Ecuador',   '1985-03-22'), -- CORRECTO
-('ART-005', 'diego',      'hernandez',      'arte contemporaneo', 'ecuatoriano','1985-03-22'),-- SUCIO minúsculas
-('ART-006', 'DIEGO',      'HERNANDEZ',      'ARTE CONTEMPORANEO', 'ECUADOR',   '1985-03-22'), -- SUCIO mayúsculas
-('ART-007', 'Valentina',  'Torres Medina',  'Abstraccionismo',    'Colombia',  '1990-07-14'), -- CORRECTO
-('ART-008', 'valentina',  'torres',         'abstraccionismo',    'colombia',  '1990-07-14'), -- SUCIO incompleto
-('ART-009', 'VALENTINA',  'TORRES MEDINA',  'ABSTRACCIONISMO',    'COLOMBIA',  '1990-07-14'), -- SUCIO mayúsculas
-('ART-010', 'Marco',      'Salazar',        'Realismo Mágico',    'Ecuador',   '1978-11-05'), -- CORRECTO
-('ART-011', 'marco',      'salazar',        'realismo magico',    'ecuador',   '1978-11-05'), -- SUCIO
-('ART-012', 'Sofía',      'Medina',         'Arte Urbano',        'Perú',      '1995-01-30'), -- CORRECTO
-('ART-013', 'Sofia',      'Medina',         'Arte Urbano',        'Peru',      '1995-01-30'), -- SUCIO sin tilde
-('ART-014', 'SOFIA',      'MEDINA',         'ARTE URBANO',        'PERU',      '1995-01-30'), -- SUCIO mayúsculas
-('ART-015', 'Carolina',   'Vega',           'Fotografía',         'Ecuador',   '1988-11-02'),
-('ART-016', 'Andrés',     'Páez',           'Escultura',          'Ecuador',   '1975-05-18'),
-('ART-017', 'Mariela',    'Ríos',           'Grabado',            'Venezuela', '1992-09-25'),
-('ART-018', 'Jorge',      'Castillo',       'Pintura Clásica',    'Ecuador',   '1980-02-14'),
-('ART-019', 'Lucía',      'Bermúdez',       'Arte Digital',       'México',    '1993-06-11'),
-('ART-020', 'Felipe',     'Andrade',        'Abstraccionismo',    'Ecuador',   '1983-08-30');
+-- ============================================================
+-- CHOFERES
+-- ERROR: Mismo chofer registrado múltiples veces
+--        Carlos Mendoza = carlos mendoza = CARLOS MENDOZA
+--        Cédulas mal digitadas (espacios, guiones)
+-- ============================================================
+INSERT INTO Choferes (cedula, nombres, apellidos, licencia, telefono, fecha_ingreso, estado) VALUES
+-- Carlos Mendoza (3 variantes - MISMO CHOFER)
+('1712345678',   'Carlos',  'Mendoza',      'LIC-2018-001', '0987654321', '2018-05-10', 'Activo'),  -- CORRECTO
+('1712345678',   'carlos',  'mendoza',      'lic-2018-001', '0987654321', '2018-05-10', 'Activo'),  -- SUCIO minúscula
+('171234 5678',  'CARLOS',  'MENDOZA',      'LIC 2018 001', '0987-654321','2018-05-10', 'Activo'),  -- SUCIO cédula con espacio
 
--- ── OBRAS DE ARTE (títulos informales, duplicados, sin código oficial) ──
-INSERT INTO Obras_Arte (codigo_obra, titulo, id_artista, id_tecnica, anio_creacion, dimensiones, precio_base, estado_obra) VALUES
-('OBR-2022-001','Huacayñán - El Camino del Llanto', 4, 1,2021,'120x90 cm',  15000.00,'Vendida'),
-('OBR-2022-002','Fragmentos de Luz',                 7, 4,2021,'80x60 cm',    4800.00,'Vendida'),
-('OBR-2022-003','Tiempo Suspendido',                10, 1,2021,'150x120 cm',  7200.00,'Vendida'),
-('OBR-2022-004','Esencia Urbana I',                 12, 1,2021,'100x100 cm',  5100.00,'Vendida'),
-('OBR-2022-005','Raíces Andinas',                   10, 7,2021,'45x35x20 cm',11000.00,'Vendida'),
-('OBR-2022-006','Visión Nocturna',                  15, 1,2021,'90x70 cm',    4800.00,'Vendida'),
-('OBR-2022-007','Luz de Medianoche',                16, 4,2021,'110x85 cm',   6200.00,'Vendida'),
-('OBR-2022-008','El Último Horizonte',              17, 7,2021,'60x40x15 cm', 9100.00,'Vendida'),
-('OBR-2022-009','Memoria Colectiva',                18, 1,2022,'130x100 cm',  5900.00,'Vendida'),
-('OBR-2022-010','Jardín Eterno',                     7, 4,2022,'75x55 cm',    3800.00,'Vendida'),
--- TÍTULOS SUCIOS
-('OBR-2022-011','Cuadro azul grande',                4, 2,2022,NULL,          1200.00,'Disponible'), -- informal
-('OBR-2022-012','obra sin nombre',                  10, 3,2022,NULL,             0.00,'Disponible'), -- genérico
-('OBR-2022-013','sin titulo',                       12, 5,2022,NULL,             0.00,'Disponible'), -- genérico
-('OBR-2022-014','Cuadro rojo mediano',               7, 6,2022,NULL,           980.00,'Disponible'), -- informal
-('OBR-2022-015','pintura nueva',                    15, 2,2022,NULL,           750.00,'Disponible'), -- informal
--- Obras correctas
-('OBR-2022-016','Dualidad',                         10,11,2022,'95x95 cm',    5100.00,'Vendida'),
-('OBR-2022-017','Sin Fronteras',                    12,13,2022,'200x150 cm', 12500.00,'Vendida'),
-('OBR-2022-018','Cosmos Interior',                  19,11,2022,'80x80 cm',    4700.00,'Vendida'),
-('OBR-2022-019','Tierra Viva',                      15, 9,2022,'50x40 cm',    7800.00,'Vendida'),
-('OBR-2022-020','Fuego Sagrado',                    16, 4,2022,'120x90 cm',   6500.00,'Vendida'),
-('OBR-2023-001','Silencio Urbano',                  17,11,2023,'140x110 cm',  5300.00,'Vendida'),
-('OBR-2023-002','El Despertar',                     20, 1,2023,'100x75 cm',   4600.00,'Vendida'),
-('OBR-2023-003','Abstracción No.1',                  4,11,2023,'60x60 cm',    3200.00,'Vendida'),
-('OBR-2023-004','Identidad Rota',                    7, 1,2023,'110x90 cm',   5700.00,'Vendida'),
-('OBR-2023-005','El Camino de Regreso',             10, 4,2023,'90x70 cm',    4400.00,'Vendida'),
-('OBR-2023-006','Naturaleza Muerta No.3',           12,15,2023,'85x65 cm',    6800.00,'Vendida'),
-('OBR-2023-007','Reflejo del Alma',                 19, 1,2023,'100x100 cm',  5200.00,'Vendida'),
-('OBR-2023-008','Arquitectura del Sueño',           15,11,2023,'160x120 cm',  8800.00,'Vendida'),
-('OBR-2023-009','Origen',                           16, 7,2023,'55x45x20 cm',10200.00,'Vendida'),
-('OBR-2023-010','Crónica Visual',                   17,13,2023,'120x95 cm',   4900.00,'Vendida'),
-('OBR-2023-011','silencio urbano',                  17,12,2023,'140x110 cm',  5300.00,'Disponible'), -- SUCIO dup
-('OBR-2023-012','IDENTIDAD ROTA',                    7, 2,2023,'110x90 cm',   5700.00,'Disponible'), -- SUCIO dup
-('OBR-2024-001','Pasaje de Luz',                    20, 1,2024,'75x60 cm',    5600.00,'Vendida'),
-('OBR-2024-002','Renacimiento',                      4, 4,2024,'130x100 cm',  6300.00,'Vendida'),
-('OBR-2024-003','El Eco del Valle',                 12,15,2024,'95x75 cm',    5100.00,'Vendida'),
-('OBR-2024-004','Tejido Ancestral',                 19, 1,2024,'70x70 cm',    4800.00,'Vendida'),
-('OBR-2024-005','La Gran Migración',                15, 4,2024,'180x140 cm', 14500.00,'Vendida'),
-('OBR-2024-006','Umbral',                           16,11,2024,'90x90 cm',    5900.00,'Vendida'),
-('OBR-2024-007','Herencia',                         17, 7,2024,'65x50x18 cm', 8300.00,'Vendida'),
-('OBR-2024-008','Nuevo Amanecer',                   20, 1,2024,'110x85 cm',   5400.00,'Vendida'),
-('OBR-2024-009','Cronicas del Sur',                 18,13,2024,'130x100 cm',  6100.00,'Vendida'),
-('OBR-2024-010','La Ultima Luz',                    10, 1,2024,'100x80 cm',   7200.00,'Vendida');
+-- María Fernández (2 variantes)
+('1723456789',   'María',   'Fernández',    'LIC-2019-002', '0998765432', '2019-03-15', 'Activo'),  -- CORRECTO
+('1723456789',   'Maria',   'Fernandez',    'lic-2019-002', '0998765432', '2019-03-15', 'Activo'),  -- SUCIO sin tildes
 
--- EXPOSICIONES (12 en total, 4 por año)
-INSERT INTO Exposiciones (nombre_expo, id_sede, fecha_inicio, fecha_fin, tema_curaduria, estado_expo, aforo_maximo) VALUES
-('Raíces del Ecuador 2022',       1,'2022-01-10','2022-03-15','Arte ancestral ecuatoriano',    'Finalizada',200),
-('Luz y Sombra 2022',             2,'2022-04-01','2022-06-30','Contraste y claroscuro',        'Finalizada',150),
-('Naturaleza Salvaje 2022',       3,'2022-07-15','2022-09-30','Arte y naturaleza',             'Finalizada',180),
-('Visiones Contemporáneas 2022',  4,'2022-10-01','2022-12-15','Arte contemporáneo',           'Finalizada',220),
-('Identidad Latinoamericana',     1,'2023-01-15','2023-03-31','Identidad y cultura',          'Finalizada',200),
-('Geometría y Forma 2023',        2,'2023-04-10','2023-06-30','Arte geométrico abstracto',    'Finalizada',160),
-('El Cuerpo y el Alma',           3,'2023-07-01','2023-09-15','Arte figurativo',              'Finalizada',175),
-('Horizonte Digital 2023',        4,'2023-10-01','2023-12-20','Arte y tecnología digital',    'Finalizada',200),
-('Nuevas Voces del Arte',         1,'2024-01-20','2024-03-31','Artistas emergentes',          'Finalizada',210),
-('Abstracción Total 2024',        2,'2024-04-05','2024-06-30','Arte abstracto puro',          'Finalizada',155),
-('Naturaleza Viva 2024',          1,'2024-08-01','2024-10-31','Arte naturalista',             'Finalizada',180),
-('Identidad Digital 2024',        3,'2024-11-01','2024-12-31','Arte y tecnología',            'Finalizada',120);
+-- Luis Torres (3 variantes)
+('1734567890',   'Luis',    'Torres Silva', 'LIC-2020-003', '0976543210', '2020-01-20', 'Activo'),  -- CORRECTO
+('1734567890',   'luis',    'torres',       'LIC-2020-003', '0976543210', '2020-01-20', 'Activo'),  -- SUCIO minúscula + apellido incompleto
+('173-456-7890', 'LUIS',    'TORRES SILVA', 'LIC 2020 003', '097-654-3210','2020-01-20','Activo'),  -- SUCIO cédula con guiones
+
+-- Choferes únicos (sin duplicados)
+('1745678901', 'Andrea',    'Morales',  'LIC-2020-004', '0965432109', '2020-06-10', 'Activo'),
+('1756789012', 'Jorge',     'Ramírez',  'LIC-2021-005', '0954321098', '2021-02-05', 'Activo'),
+('1767890123', 'Paola',     'Castro',   'LIC-2021-006', '0943210987', '2021-08-12', 'Activo'),
+('1778901234', 'Roberto',   'Vargas',   'LIC-2022-007', '0932109876', '2022-01-18', 'Activo'),
+('1789012345', 'Daniela',   'Jiménez',  'LIC-2022-008', '0921098765', '2022-05-22', 'Activo'),
+('1790123456', 'Fernando',  'Salazar',  'LIC-2023-009', '0910987654', '2023-03-01', 'Activo'),
+('1701234567', 'Gabriela',  'Paredes',  'LIC-2023-010', '0909876543', '2023-07-15', 'Activo');
+
+-- ============================================================
+-- VEHÍCULOS
+-- ============================================================
+INSERT INTO Vehiculos (placa, marca, modelo, anio_fabricacion, capacidad_kg, tipo_vehiculo, estado) VALUES
+('PBX-1234', 'Suzuki',     'GN125',    2019, 50.00,   'Moto',      'Operativo'),
+('PBX-1235', 'Honda',      'CBR150',   2020, 50.00,   'Moto',      'Operativo'),
+('PBX-1236', 'Yamaha',     'FZ16',     2020, 50.00,   'Moto',      'Operativo'),
+('PCR-5678', 'Chevrolet',  'N300',     2019, 800.00,  'Furgoneta', 'Operativo'),
+('PCR-5679', 'Chevrolet',  'N300',     2020, 800.00,  'Furgoneta', 'Operativo'),
+('PCR-5680', 'DFSK',       'K01H',     2021, 900.00,  'Furgoneta', 'Operativo'),
+('PCT-9012', 'Mazda',      'BT-50',    2018, 1200.00, 'Camioneta', 'Operativo'),
+('PCT-9013', 'Toyota',     'Hilux',    2019, 1200.00, 'Camioneta', 'Operativo'),
+('PCT-9014', 'Nissan',     'Frontier', 2020, 1200.00, 'Camioneta', 'Mantenimiento'),
+('PCM-3456', 'Hino',       '300',      2017, 3000.00, 'Camión',    'Operativo');
+
+-- ============================================================
+-- RUTAS
+-- ERROR: Misma zona escrita de múltiples formas
+--        Norte de Quito = norte quito = NORTE QUITO = Norte-Quito
+-- ============================================================
+INSERT INTO Rutas (codigo_ruta, nombre_ruta, zona_cobertura, distancia_promedio_km, tiempo_estimado_min) VALUES
+-- Norte de Quito (4 variantes - MISMA ZONA)
+('RUT-001', 'Ruta Norte Express',     'Norte de Quito',      15.5, 45),  -- CORRECTO
+('RUT-002', 'Ruta Norte Económica',   'norte quito',         15.5, 60),  -- SUCIO minúscula
+('RUT-003', 'Ruta Norte Nocturna',    'NORTE QUITO',         15.5, 50),  -- SUCIO mayúscula
+('RUT-004', 'Ruta Norte Especial',    'Norte-Quito',         15.5, 45),  -- SUCIO con guión
+
+-- Sur de Quito (3 variantes)
+('RUT-005', 'Ruta Sur Rápida',        'Sur de Quito',        18.0, 55),  -- CORRECTO
+('RUT-006', 'Ruta Sur Standard',      'sur quito',           18.0, 70),  -- SUCIO
+('RUT-007', 'Ruta Sur Nocturna',      'SUR DE QUITO',        18.0, 60),  -- SUCIO
+
+-- Valle de los Chillos (2 variantes)
+('RUT-008', 'Ruta Valle Express',     'Valle de los Chillos',22.0, 65),  -- CORRECTO
+('RUT-009', 'Ruta Valle Económica',   'valle chillos',       22.0, 80),  -- SUCIO abreviado
+
+-- Rutas únicas
+('RUT-010', 'Ruta Centro Histórico',  'Centro Quito',        8.0,  30),
+('RUT-011', 'Ruta La Mariscal',       'La Mariscal',        10.0,  35),
+('RUT-012', 'Ruta Cumbayá',           'Cumbayá',            12.0,  40),
+('RUT-013', 'Ruta Tumbaco',           'Tumbaco',            20.0,  60);
+

@@ -1,114 +1,95 @@
 -- ============================================================
---  PRISMA ART GALLERY
+--  RAPIDEX COURIER
 --  04_postgresql_carga_historial.sql
---  Generación de Metas (144 filas) y Feedback (~1440 encuestas)
---  3 años: 2022, 2023, 2024
+--  Generación de evaluaciones de servicio (NPS)
 -- ============================================================
 
--- ── METAS COMERCIALES: 4 sedes x 12 meses x 3 años = 144 filas ──
+-- No necesitamos \c porque ya estamos en rapidex_gestion
+
+-- Generar ~1,500 evaluaciones distribuidas en 3 años
 DO $$
 DECLARE
-    s        INT;
-    v_sede   INT;
-    v_year   INT;
-    v_month  INT;
-    v_base   NUMERIC;
-    v_factor NUMERIC;
-    sedes    INT[]    := ARRAY[1,2,7,10];
-    bases    NUMERIC[] := ARRAY[42000,28000,36000,20000];
+    contador INT := 1;
+    total_evaluaciones INT := 1500;
+    anio INT;
+    mes INT;
+    dia INT;
+    num_guia VARCHAR(25);
+    calif INT;
+    fecha_eval DATE;
 BEGIN
-    FOR s IN 1..4 LOOP
-        v_sede := sedes[s];
-        v_base := bases[s];
-        FOR v_year IN 2022..2024 LOOP
-            FOR v_month IN 1..12 LOOP
-                v_factor := CASE v_month
-                    WHEN 3  THEN 1.25 WHEN 6  THEN 1.18
-                    WHEN 9  THEN 1.20 WHEN 12 THEN 1.35
-                    WHEN 2  THEN 1.05 WHEN 5  THEN 1.08
-                    WHEN 8  THEN 1.10 WHEN 11 THEN 1.12
-                    ELSE 0.92
-                END;
-                v_factor := v_factor * CASE v_year
-                    WHEN 2022 THEN 1.00
-                    WHEN 2023 THEN 1.18
-                    WHEN 2024 THEN 1.40
-                END;
-                INSERT INTO Metas_Comerciales_Sede
-                    (id_sede, anio, mes, meta_ventas_usd, meta_obras_mes, meta_asistentes)
-                VALUES (v_sede, v_year, v_month,
-                        ROUND(v_base * v_factor, 2),
-                        ROUND(v_base * v_factor / 3500),
-                        ROUND(v_base * v_factor / 55));
-            END LOOP;
-        END LOOP;
-    END LOOP;
-END $$;
-
-
--- ── FEEDBACK: 12 exposiciones x 120 encuestas = 1440 filas ──
--- 20% con calificaciones fuera de rango (ERROR CALIDAD)
-DO $$
-DECLARE
-    v_expo  INT;
-    v_sede  INT;
-    v_base  DATE;
-    v_fecha DATE;
-    v_calif SMALLINT;
-    v_nps   SMALLINT;
-    v_canal VARCHAR(30);
-    v_com   TEXT;
-    i       INT;
-    comentarios TEXT[] := ARRAY[
-        'Excelente exposición, muy bien curada',
-        'Me encantaron las obras presentadas',
-        'Buena selección de artistas locales',
-        'El espacio es muy cómodo y bien iluminado',
-        'Las obras son de muy buena calidad',
-        'Interesante propuesta artística',
-        'Regular, esperaba más variedad',
-        'Buena experiencia en general',
-        'Las piezas son impresionantes',
-        'Volvería sin dudarlo',
-        'Precios de obras muy elevados',
-        'Excelente atención del personal',
-        'Poco estacionamiento disponible',
-        'La muestra fue muy inspiradora',
-        'Me gustaría ver más artistas internacionales'
-    ];
-    canales   TEXT[] := ARRAY['Presencial','Digital','Email','Presencial','Digital'];
-    sedes_expo INT[] := ARRAY[1,2,3,4,1,2,3,4,1,2,1,3];
-BEGIN
-    FOR v_expo IN 1..12 LOOP
-        v_sede := sedes_expo[v_expo];
-        v_base := CASE v_expo
-            WHEN 1  THEN '2022-01-10'::DATE  WHEN 2  THEN '2022-04-01'::DATE
-            WHEN 3  THEN '2022-07-15'::DATE  WHEN 4  THEN '2022-10-01'::DATE
-            WHEN 5  THEN '2023-01-15'::DATE  WHEN 6  THEN '2023-04-10'::DATE
-            WHEN 7  THEN '2023-07-01'::DATE  WHEN 8  THEN '2023-10-01'::DATE
-            WHEN 9  THEN '2024-01-20'::DATE  WHEN 10 THEN '2024-04-05'::DATE
-            WHEN 11 THEN '2024-08-01'::DATE  ELSE    '2024-11-01'::DATE
-        END;
-        FOR i IN 1..120 LOOP
-            v_fecha := v_base + (i % 60);
-            v_canal := canales[1 + (i % 5)];
-            -- 20% datos sucios fuera de rango
-            IF i % 5 = 0 THEN
-                v_calif := CASE (i % 4) WHEN 0 THEN 0 WHEN 1 THEN 6 WHEN 2 THEN 8 ELSE -1 END;
-                v_nps   := CASE (i % 3) WHEN 0 THEN -5 WHEN 1 THEN 11 ELSE 15 END;
-                v_com   := 'ERROR – calificación fuera de rango: ' || v_calif;
+    -- Limpiar tabla
+    DELETE FROM Evaluaciones_Servicio;
+    
+    WHILE contador <= total_evaluaciones LOOP
+        
+        -- Distribuir en 3 años: 2022, 2023, 2024
+        anio := 2022 + FLOOR(RANDOM() * 3);
+        mes := 1 + FLOOR(RANDOM() * 12);
+        dia := 1 + FLOOR(RANDOM() * 28);
+        
+        fecha_eval := TO_DATE(anio || '-' || LPAD(mes::TEXT, 2, '0') || '-' || LPAD(dia::TEXT, 2, '0'), 'YYYY-MM-DD');
+        
+        -- Generar número de guía ficticio
+        num_guia := 'GE-' || anio || '-' || LPAD(contador::TEXT, 6, '0');
+        
+        -- Calificación: 70% válida (1-5), 30% con errores
+        IF RANDOM() < 0.70 THEN
+            -- Calificación válida 1-5 (con sesgo hacia 4-5)
+            IF RANDOM() < 0.60 THEN
+                calif := 4 + FLOOR(RANDOM() * 2);  -- 4 o 5 (60%)
             ELSE
-                v_calif := CASE (i % 10)
-                    WHEN 0 THEN 5 WHEN 1 THEN 5 WHEN 2 THEN 5
-                    WHEN 3 THEN 4 WHEN 4 THEN 4 WHEN 5 THEN 4
-                    WHEN 6 THEN 3 WHEN 7 THEN 3 WHEN 8 THEN 2 ELSE 1
-                END;
-                v_nps := 6 + (i % 5);
-                v_com := comentarios[1 + (i % 15)];
+                calif := 1 + FLOOR(RANDOM() * 4);  -- 1, 2, 3 o 4 (40%)
             END IF;
-            INSERT INTO Feedback_Eventos
-                (id_exposicion, id_sede, fecha_encuesta, calificacion, nps_score, comentario, canal_respuesta)
-            VALUES (v_expo, v_sede, v_fecha, v_calif, v_nps, v_com, v_canal);
-        END LOOP;
+        ELSE
+            -- ERROR INTENCIONAL: calificaciones fuera de rango
+            CASE FLOOR(RANDOM() * 5)
+                WHEN 0 THEN calif := 0;   -- Error: 0
+                WHEN 1 THEN calif := -1;  -- Error: negativo
+                WHEN 2 THEN calif := 6;   -- Error: 6
+                WHEN 3 THEN calif := 8;   -- Error: 8
+                ELSE calif := 10;         -- Error: 10
+            END CASE;
+        END IF;
+        
+        -- Insertar evaluación
+        INSERT INTO Evaluaciones_Servicio (numero_guia, fecha_evaluacion, calificacion, comentario, canal_respuesta)
+        VALUES (
+            num_guia,
+            fecha_eval,
+            calif,
+            CASE 
+                WHEN calif >= 4 AND calif <= 5 THEN 'Excelente servicio'
+                WHEN calif = 3 THEN 'Servicio aceptable'
+                WHEN calif >= 1 AND calif <= 2 THEN 'Entrega tardía'
+                WHEN calif = 0 THEN 'ERROR - calificación fuera de rango: 0'
+                WHEN calif = -1 THEN 'ERROR - calificación fuera de rango: -1'
+                WHEN calif = 6 THEN 'ERROR - calificación fuera de rango: 6'
+                WHEN calif = 8 THEN 'ERROR - calificación fuera de rango: 8'
+                ELSE 'ERROR - calificación fuera de rango: 10'
+            END,
+            CASE FLOOR(RANDOM() * 3)
+                WHEN 0 THEN 'Digital'
+                WHEN 1 THEN 'Email'
+                ELSE 'Presencial'
+            END
+        );
+        
+        contador := contador + 1;
     END LOOP;
+    
+    RAISE NOTICE '✓ Generadas % evaluaciones de servicio (2022-2024)', total_evaluaciones;
+    
 END $$;
+
+-- Verificar resultados
+SELECT 
+    EXTRACT(YEAR FROM fecha_evaluacion) AS anio,
+    COUNT(*) AS total_evaluaciones,
+    COUNT(*) FILTER (WHERE calificacion BETWEEN 1 AND 5) AS evaluaciones_validas,
+    COUNT(*) FILTER (WHERE calificacion NOT BETWEEN 1 AND 5) AS evaluaciones_invalidas,
+    ROUND(AVG(calificacion)::NUMERIC, 2) AS promedio_CON_errores,
+    ROUND(AVG(calificacion) FILTER (WHERE calificacion BETWEEN 1 AND 5)::NUMERIC, 2) AS promedio_LIMPIO
+FROM Evaluaciones_Servicio
+GROUP BY EXTRACT(YEAR FROM fecha_evaluacion)
+ORDER BY anio;

@@ -3,50 +3,63 @@ version: '3.8'
 services:
 
   # ─────────────────────────────────────────────
-  #  Sistema de Operaciones OLTP  ─  MySQL 8.4
-  #  PRISMA ART GALLERY – Flujo transaccional
+  #  RAPIDEX COURIER - MySQL (Operaciones OLTP)
   # ─────────────────────────────────────────────
-  prisma_mysql:
+  rapidex_mysql:
     image: mysql:8.4
-    container_name: prisma_mysql
+    container_name: rapidex_mysql
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root123
-      MYSQL_DATABASE: prisma_operaciones
-      MYSQL_USER: prisma_user
-      MYSQL_PASSWORD: prisma123
+      MYSQL_DATABASE: rapidex_operaciones
+      MYSQL_USER: rapidex_user
+      MYSQL_PASSWORD: rapidex123
     ports:
-      - "3307:3306"          # 3306 ocupado por XAMPP → usamos 3307
+      - "3306:3306"
     volumes:
-      - prisma_mysql_data:/var/lib/mysql
+      - rapidex_mysql_data:/var/lib/mysql
       - ./mysql-init:/docker-entrypoint-initdb.d
     networks:
-      - prisma_net
+      - rapidex_net
 
   # ─────────────────────────────────────────────
-  #  Sistema de Gestión Administrativo – PostgreSQL 16
-  #  PRISMA ART GALLERY – Planificación estratégica
+  #  RAPIDEX COURIER - PostgreSQL (Gestión)
   # ─────────────────────────────────────────────
-  prisma_postgres:
+  rapidex_postgres:
     image: postgres:16
-    container_name: prisma_postgres
+    container_name: rapidex_postgres
     restart: always
     environment:
-      POSTGRES_DB: prisma_gestion
-      POSTGRES_USER: prisma_admin
+      POSTGRES_DB: rapidex_gestion
+      POSTGRES_USER: rapidex_admin
       POSTGRES_PASSWORD: admin123
     ports:
-      - "5434:5432"          # 5434 para evitar conflictos con otros contenedores
+      - "5432:5432"
     volumes:
-      - prisma_postgres_data:/var/lib/postgresql/data
+      - rapidex_postgres_data:/var/lib/postgresql/data
       - ./postgres-init:/docker-entrypoint-initdb.d
     networks:
-      - prisma_net
+      - rapidex_net
+
+  # ─────────────────────────────────────────────
+  #  Mailpit - Servidor de pruebas de correo
+  # ─────────────────────────────────────────────
+  mailpit:
+    image: axllent/mailpit
+    container_name: mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"          # Puerto SMTP
+      - "8025:8025"          # Puerto Web UI
+    networks:
+      - rapidex_net
 
 volumes:
-  prisma_mysql_data:
-  prisma_postgres_data:
+  rapidex_mysql_data:
+    driver: local
+  rapidex_postgres_data:
+    driver: local
 
 networks:
-  prisma_net:
+  rapidex_net:
     driver: bridge

@@ -1,92 +1,119 @@
 -- ============================================================
---  PRISMA ART GALLERY
+--  RAPIDEX COURIER - Sistema de Operaciones OLTP
 --  01_mysql_creacion.sql
---  Creación de base de datos y tablas – MySQL
+--  Base: rapidex_operaciones (MySQL 8.4)
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS prisma_operaciones
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE prisma_operaciones;
+DROP DATABASE IF EXISTS rapidex_operaciones;
+CREATE DATABASE rapidex_operaciones CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE rapidex_operaciones;
 
--- TABLA 1: TECNICAS
-CREATE TABLE Tecnicas (
-    id_tecnica     INT          NOT NULL AUTO_INCREMENT,
-    nombre_tecnica VARCHAR(100) NOT NULL,
-    descripcion    VARCHAR(250) NULL,
-    PRIMARY KEY (id_tecnica)
+-- ============================================================
+-- TABLA: Tipos_Servicio
+-- Descripción: Catálogo de servicios ofrecidos
+-- ============================================================
+CREATE TABLE Tipos_Servicio (
+    id_tipo_servicio INT PRIMARY KEY AUTO_INCREMENT,
+    codigo_servicio VARCHAR(20) NOT NULL UNIQUE,
+    nombre_servicio VARCHAR(100) NOT NULL,
+    descripcion TEXT,
+    peso_maximo_kg DECIMAL(6,2),
+    precio_base DECIMAL(8,2) NOT NULL
 ) ENGINE=InnoDB;
 
--- TABLA 2: ARTISTAS
-CREATE TABLE Artistas (
-    id_artista      INT          NOT NULL AUTO_INCREMENT,
-    codigo_artista  VARCHAR(15)  NOT NULL UNIQUE,
-    nombres         VARCHAR(80)  NOT NULL,
-    apellidos       VARCHAR(80)  NOT NULL,
-    corriente       VARCHAR(80)  NULL,
-    pais_origen     VARCHAR(60)  NULL,
-    fecha_nac       DATE         NULL,
-    estado          CHAR(1)      NOT NULL DEFAULT 'A',
-    fecha_registro  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id_artista)
+-- ============================================================
+-- TABLA: Choferes
+-- Descripción: Conductores que realizan entregas
+-- ERROR INTENCIONAL: Mismo chofer registrado múltiples veces
+--                    con nombres/cédulas inconsistentes
+-- ============================================================
+CREATE TABLE Choferes (
+    id_chofer INT PRIMARY KEY AUTO_INCREMENT,
+    cedula VARCHAR(15) NOT NULL,
+    nombres VARCHAR(100) NOT NULL,
+    apellidos VARCHAR(100) NOT NULL,
+    licencia VARCHAR(20),
+    telefono VARCHAR(15),
+    fecha_ingreso DATE,
+    estado ENUM('Activo','Inactivo','Licencia') DEFAULT 'Activo',
+    INDEX idx_cedula (cedula)
 ) ENGINE=InnoDB;
 
--- TABLA 3: OBRAS_ARTE
-CREATE TABLE Obras_Arte (
-    id_obra        INT            NOT NULL AUTO_INCREMENT,
-    codigo_obra    VARCHAR(20)    NOT NULL UNIQUE,
-    titulo         VARCHAR(200)   NOT NULL,
-    id_artista     INT            NOT NULL,
-    id_tecnica     INT            NOT NULL,
-    anio_creacion  YEAR           NULL,
-    dimensiones    VARCHAR(60)    NULL,
-    precio_base    DECIMAL(12,2)  NOT NULL DEFAULT 0.00,
-    estado_obra    VARCHAR(20)    NOT NULL DEFAULT 'Disponible',
-    descripcion    TEXT           NULL,
-    fecha_ingreso  DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id_obra),
-    FOREIGN KEY (id_artista) REFERENCES Artistas(id_artista),
-    FOREIGN KEY (id_tecnica) REFERENCES Tecnicas(id_tecnica)
+-- ============================================================
+-- TABLA: Vehiculos
+-- Descripción: Flota de vehículos para reparto
+-- ============================================================
+CREATE TABLE Vehiculos (
+    id_vehiculo INT PRIMARY KEY AUTO_INCREMENT,
+    placa VARCHAR(10) NOT NULL UNIQUE,
+    marca VARCHAR(50),
+    modelo VARCHAR(50),
+    anio_fabricacion YEAR,
+    capacidad_kg DECIMAL(8,2),
+    tipo_vehiculo ENUM('Moto','Furgoneta','Camioneta','Camión') NOT NULL,
+    estado ENUM('Operativo','Mantenimiento','Fuera de Servicio') DEFAULT 'Operativo'
 ) ENGINE=InnoDB;
 
--- TABLA 4: EXPOSICIONES
-CREATE TABLE Exposiciones (
-    id_exposicion  INT          NOT NULL AUTO_INCREMENT,
-    nombre_expo    VARCHAR(150) NOT NULL,
-    id_sede        INT          NULL,
-    fecha_inicio   DATE         NOT NULL,
-    fecha_fin      DATE         NOT NULL,
-    tema_curaduria VARCHAR(200) NULL,
-    estado_expo    VARCHAR(20)  NOT NULL DEFAULT 'Planificada',
-    aforo_maximo   INT          NULL,
-    PRIMARY KEY (id_exposicion)
+-- ============================================================
+-- TABLA: Rutas
+-- Descripción: Rutas de entrega definidas
+-- ERROR INTENCIONAL: Misma zona escrita de múltiples formas
+-- ============================================================
+CREATE TABLE Rutas (
+    id_ruta INT PRIMARY KEY AUTO_INCREMENT,
+    codigo_ruta VARCHAR(20) NOT NULL,
+    nombre_ruta VARCHAR(100) NOT NULL,
+    zona_cobertura VARCHAR(100) NOT NULL,
+    distancia_promedio_km DECIMAL(6,2),
+    tiempo_estimado_min INT,
+    INDEX idx_zona (zona_cobertura)
 ) ENGINE=InnoDB;
 
--- TABLA 5: VENTAS_CONTRATOS
-CREATE TABLE Ventas_Contratos (
-    id_venta         INT          NOT NULL AUTO_INCREMENT,
-    numero_contrato  VARCHAR(25)  NOT NULL UNIQUE,
-    id_coleccionista INT          NULL,
-    id_exposicion    INT          NULL,
-    fecha_venta      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    metodo_pago      VARCHAR(40)  NULL,
-    estado_venta     VARCHAR(20)  NOT NULL DEFAULT 'Pendiente',
-    observaciones    TEXT         NULL,
-    PRIMARY KEY (id_venta),
-    FOREIGN KEY (id_exposicion) REFERENCES Exposiciones(id_exposicion)
+-- ============================================================
+-- TABLA: Guias_Envio
+-- Descripción: Envíos realizados (cabecera)
+-- ERROR INTENCIONAL: Algunos envíos con precio 0 (promociones)
+--                    que distorsionan análisis de ingresos
+-- ============================================================
+CREATE TABLE Guias_Envio (
+    id_guia INT PRIMARY KEY AUTO_INCREMENT,
+    numero_guia VARCHAR(25) NOT NULL UNIQUE,
+    id_tipo_servicio INT NOT NULL,
+    id_chofer INT NOT NULL,
+    id_vehiculo INT NOT NULL,
+    id_ruta INT NOT NULL,
+    fecha_registro DATETIME NOT NULL,
+    fecha_despacho DATETIME,
+    fecha_entrega DATETIME,
+    direccion_origen VARCHAR(200) NOT NULL,
+    direccion_destino VARCHAR(200) NOT NULL,
+    peso_kg DECIMAL(6,2) NOT NULL,
+    precio_envio DECIMAL(8,2) NOT NULL,
+    estado_guia ENUM('Registrado','En Transito','Entregado','Devuelto','Cancelado') DEFAULT 'Registrado',
+    observaciones TEXT,
+    FOREIGN KEY (id_tipo_servicio) REFERENCES Tipos_Servicio(id_tipo_servicio),
+    FOREIGN KEY (id_chofer) REFERENCES Choferes(id_chofer),
+    FOREIGN KEY (id_vehiculo) REFERENCES Vehiculos(id_vehiculo),
+    FOREIGN KEY (id_ruta) REFERENCES Rutas(id_ruta),
+    INDEX idx_fecha_registro (fecha_registro),
+    INDEX idx_estado (estado_guia),
+    INDEX idx_numero_guia (numero_guia)
 ) ENGINE=InnoDB;
 
--- TABLA 6: DETALLE_VENTAS
-CREATE TABLE Detalle_Ventas (
-    id_detalle          INT            NOT NULL AUTO_INCREMENT,
-    id_venta            INT            NOT NULL,
-    id_obra             INT            NOT NULL,
-    precio_galeria      DECIMAL(12,2)  NOT NULL DEFAULT 0.00,
-    comision_artista    DECIMAL(5,2)   NOT NULL DEFAULT 0.00,
-    monto_comision      DECIMAL(12,2)  GENERATED ALWAYS AS
-                        (precio_galeria * comision_artista / 100) STORED,
-    costo_seguro        DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
-    notas               VARCHAR(250)   NULL,
-    PRIMARY KEY (id_detalle),
-    FOREIGN KEY (id_venta) REFERENCES Ventas_Contratos(id_venta),
-    FOREIGN KEY (id_obra)  REFERENCES Obras_Arte(id_obra)
+-- ============================================================
+-- TABLA: Incidencias
+-- Descripción: Problemas ocurridos durante entregas
+-- ============================================================
+CREATE TABLE Incidencias (
+    id_incidencia INT PRIMARY KEY AUTO_INCREMENT,
+    id_guia INT NOT NULL,
+    fecha_incidencia DATETIME NOT NULL,
+    tipo_incidencia ENUM('Direccion Incorrecta','Cliente Ausente','Paquete Dañado','Accidente','Otros') NOT NULL,
+    descripcion TEXT,
+    resolucion TEXT,
+    FOREIGN KEY (id_guia) REFERENCES Guias_Envio(id_guia)
 ) ENGINE=InnoDB;
+
+-- ============================================================
+-- FIN DEL SCRIPT
+-- ============================================================
